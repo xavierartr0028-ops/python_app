@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Inventario Web</title>
+    <link rel="stylesheet" href="/static/style.css">
+
+<style>
+/* 🔧 Corrección visual del modal (evita que se suba a la página) */
+.modal {
+    position: fixed;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    background: rgba(0,0,0,0.6);
+    display: flex; justify-content: center; align-items: center;
+}
+
+.modal-content {
+    background: white;
+    padding: 20px;
+    border-radius: 10px;
+    min-width: 280px;
+    animation: pop 0.2s ease-out;
+}
+
+@keyframes pop {
+    0% { transform: scale(0.8); opacity: 0; }
+    100% { transform: scale(1); opacity: 1; }
+}
+</style>
+</head>
+<body>
+
+<h1>📦 Inventario con Categorías (Web)</h1>
+
+<div class="formulario">
+    <h2>Agregar Categoría</h2>
+    <input id="nueva_categoria" placeholder="Nombre de categoría">
+    <button onclick="addCategoria()">Agregar</button>
+
+    <h2>Agregar Producto</h2>
+    <select id="categoria_producto">
+        {% for c in orden %}
+            <option>{{ c }}</option>
+        {% endfor %}
+    </select><br><br>
+
+    <input id="producto" placeholder="Producto">
+    <input id="cantidad" placeholder="Cantidad" type="number">
+    <input id="precio" placeholder="Precio" type="number" step="0.01">
+    <button onclick="addProducto()">Guardar Producto</button>
+</div>
+
+<hr>
+
+<h2>📁 Categorías</h2>
+
+{% for c in orden %}
+    <div class="categoria" id="cat-{{c}}">
+        <h2>{{ c }}</h2>
+
+        <button onclick="mover('{{ c }}','arriba')">⬆️</button>
+        <button onclick="mover('{{ c }}','abajo')">⬇️</button>
+        <button onclick="eliminarCategoria('{{ c }}')" class="danger">Eliminar categoría</button>
+
+        <table id="tabla-{{c}}">
+            <tr>
+                <th>Producto</th>
+                <th>Cantidad</th>
+                <th>Precio</th>
+                <th>Total</th>
+                <th>Acciones</th>
+            </tr>
+
+            {% for item in data[c] %}
+            <tr id="prod-{{c}}-{{loop.index0}}">
+                <td>{{ item.producto }}</td>
+                <td>
+                    <span class="cant">{{ item.cantidad }}</span>
+                    <button onclick="sumarUno('{{ c }}',{{ loop.index0 }})">➕</button>
+                    <button onclick="restarUno('{{ c }}',{{ loop.index0 }})">➖</button>
+                </td>
+                <td class="precio">${{ item.precioUnitario }}</td>
+                <td class="total">${{ item.cantidad * item.precioUnitario }}</td>
+                <td>
+                    <button onclick="editarProducto('{{ c }}',{{ loop.index0 }})">✏️ Editar</button>
+                    <button onclick="eliminarProducto('{{ c }}',{{ loop.index0 }})" class="danger">🗑 Eliminar</button>
+                </td>
+            </tr>
+            {% endfor %}
+        </table>
+    </div>
+{% endfor %}
+
+<!-- 🎨 MODAL PARA EDITAR PRODUCTO -->
+<div id="modalEditar" class="modal" style="display:none;">
+    <div class="modal-content">
+        <h2>✏️ Editar producto</h2>
+
+        <input id="edit_nombre" placeholder="Nombre del producto"><br>
+        <input id="edit_cantidad" type="number" placeholder="Cantidad"><br>
+        <input id="edit_precio" type="number" step="0.01" placeholder="Precio"><br><br>
+
+        <button onclick="guardarCambios()">💾 Guardar</button>
+        <button onclick="cerrarModal()" class="danger">❌ Cancelar</button>
+    </div>
+</div>
+
+<script>
+let prod_categoria, prod_index;
+
+// === AGREGAR ===
+async function addCategoria() {
+    let cat = document.getElementById("nueva_categoria").value;
+    if (!cat) return;
+    await fetch("/agregar_categoria", {method: "POST",headers: { "Content-Type": "application/json"},body: JSON.stringify({categoria: cat})});
+    location.reload();
+}
+
+async function addProducto() {
+    let data = {
+        categoria: document.getElementById("categoria_producto").value,
+        producto: document.getElementById("producto").value,
+        cantidad: parseFloat(document.getElementById("cantidad").value),
+        precio: parseFloat(document.getElementById("precio").value)
+    };
+    await fetch("/agregar_producto",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data)});
+    location.reload();
+}
+
+// === SUMAR / RESTAR ===
+async function sumarUno(cat, idx) {
+    await fetch("/sumar_producto",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({categoria: cat, index: idx})});
+    actualizarCantidad(cat, idx, 1);
+}
+
+async function restarUno(cat, idx) {
+    await fetch("/restar_producto",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({categoria: cat, index: idx})});
+    actualizarCantidad(cat, idx, -1);
+}
+
+function actualizarCantidad(cat, idx, dif){
+    let fila = document.getElementById(`prod-${cat}-${idx}`);
+    let cant = fila.querySelector(".cant");
+    let precio = parseFloat(fila.querySelector(".precio").textContent.replace("$",""));
+    let nueva = parseFloat(cant.textContent) + dif;
+    if(nueva<0) return;
+    cant.textContent = nueva;
+    fila.querySelector(".total").textContent = "$" + (nueva * precio);
+}
+
+// === EDITAR PRODUCTO EN TIEMPO REAL ===
+function editarProducto(cat, idx) {
+    prod_categoria = cat;
+    prod_index = idx;
+
+    fetch(`/obtener_producto?categoria=${cat}&index=${idx}`)
+    .then(res => res.json())
+    .then(data => {
+        document.getElementById("edit_nombre").value = data.producto;
+        document.getElementById("edit_cantidad").value = data.cantidad;
+        document.getElementById("edit_precio").value = data.precioUnitario;
+        document.getElementById("modalEditar").style.display = "flex";
+    });
+}
+
+function cerrarModal() {
+    document.getElementById("modalEditar").style.display = "none";
+}
+
+async function guardarCambios() {
+    let newData = {
+        categoria: prod_categoria,
+        index: prod_index,
+        producto: document.getElementById("edit_nombre").value,
+        cantidad: parseFloat(document.getElementById("edit_cantidad").value),
+        precio: parseFloat(document.getElementById("edit_precio").value)
+    };
+    await fetch("/editar_producto",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(newData)});
+    
+    // 🔥 ACTUALIZAR EN PANTALLA SIN RECARGAR
+    let fila = document.getElementById(`prod-${prod_categoria}-${prod_index}`);
+    fila.children[0].textContent = newData.producto;
+    fila.querySelector(".cant").textContent = newData.cantidad;
+    fila.querySelector(".precio").textContent = "$" + newData.precio;
+    fila.querySelector(".total").textContent = "$" + (newData.cantidad * newData.precio);
+
+    cerrarModal();
+}
+
+// === ELIMINAR ===
+async function eliminarProducto(cat, idx) {
+    await fetch("/eliminar_producto",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({categoria: cat, index: idx})});
+    document.getElementById(`prod-${cat}-${idx}`).remove();
+}
+
+async function mover(cat, dir) {
+    await fetch("/mover",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({categoria: cat, direccion: dir})});
+    location.reload();
+}
+
+async function eliminarCategoria(cat) {
+    if (!confirm("¿Eliminar categoría y mover productos a General?")) return;
+    await fetch("/eliminar_categoria",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({categoria: cat})});
+    location.reload();
+}
+</script>
+
+</body>
+</html>

@@ -1,0 +1,79 @@
+body {
+    font-family: Arial;
+    padding: 20px;
+    background: #f2f2f2;
+}
+
+h1 {
+    background: #0078ff;
+    color: white;
+    padding: 10px;
+    border-radius: 5px;
+}
+
+input, select {
+    padding: 8px;
+    margin: 4px;
+}
+
+button {
+    padding: 8px 12px;
+    background: #28a745;
+    color: white;
+    border: none;
+    margin: 4px;
+    cursor: pointer;
+    border-radius: 4px;
+}
+
+button.danger {
+    background: #d9534f;
+}
+
+.categoria {
+    background: white;
+    padding: 15px;
+    margin: 20px 0;
+    border-radius: 5px;
+    box-shadow: 0 0 5px #aaa;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 10px;
+}
+
+th, td {
+    border: 1px solid #ccc;
+    padding: 8px;
+}
+/* 🟦 MODAL GENERAL */
+.modal {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0,0,0,0.5);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 999;
+}
+
+/* 🟩 CAJA DE EDICIÓN */
+.modal-content {
+    background: white;
+    padding: 20px;
+    border-radius: 10px;
+    text-align: center;
+    width: 300px;
+    box-shadow: 0px 0px 10px #000;
+}
+
+/* 🟥 Botón cancelación */
+.modal-content .danger {
+    background: red;
+    color: white;
+}
